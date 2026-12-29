@@ -316,7 +316,15 @@ function _slurEdgesOf(lines) {
     for (const line of lines) {
         action++;
         for (const element of line) {
-            if (element.el_type === "bar" && _ABC_REPEAT_BARS.includes(element.type)) action++;
+            // Every bar that closes a segment in _processVoice closes one here too,
+            // including the marker that opens an ending, so a slur that runs into
+            // an ending is split at the same place the notes are.
+            if (
+                element.el_type === "bar" &&
+                (_ABC_REPEAT_BARS.includes(element.type) || element.startEnding !== undefined)
+            ) {
+                action++;
+            }
             if (element.el_type !== "note" || _isSpacer(element)) continue;
 
             const index = notes.push({ element, action }) - 1;
@@ -1028,11 +1036,15 @@ function _processVoice(voice, blockId, staff, voiceNumber, staffRecord, voiceIdx
                 blockId = _closeSegment(actionBlock, blockId, voiceNumber, staffRecord);
                 actionBlock = [];
                 _handleRepeatBar(element.type, staffRecord, element.startEnding);
-            } else if (element.startEnding !== undefined && actionBlock.length > 0) {
+            } else if (element.startEnding !== undefined) {
                 // The first ending starts its own segment, so the notes before it
-                // can play on both passes and the endings can swap.
-                blockId = _closeSegment(actionBlock, blockId, voiceNumber, staffRecord);
-                actionBlock = [];
+                // can play on both passes and the endings can swap. The marker can
+                // arrive where the segment is still empty, at the start of a line
+                // or right after the repeat bar, and it still opens the ending.
+                if (actionBlock.length > 0) {
+                    blockId = _closeSegment(actionBlock, blockId, voiceNumber, staffRecord);
+                    actionBlock = [];
+                }
                 staffRecord.endingStart = staffRecord.baseBlocks.length;
             }
         } else if (element.el_type === "clef") {
@@ -1102,13 +1114,18 @@ function _finalizeStaffBlocks(staffRecord, blockId, finalBlock, importId) {
             .some(([blocks]) =>
                 blocks.some(block => block[1] === "setsynthvolume" || block[1] === "setbpm3")
             );
+        const hasNextRecord = recordIdx + 1 < repeatRecords.length;
         const endingsEnd =
-            endings && recordIdx + 1 < repeatRecords.length
+            endings && hasNextRecord
                 ? Math.min(repeatRecords[recordIdx + 1].start, segments.length)
                 : segments.length;
         // A third ending starts another repeat record right where the second one
-        // starts, and that shape cannot be played this way.
-        if (endings && !rangeHasChanges && endingsEnd > endings.secondStart) {
+        // starts, and that shape cannot be played this way. An empty second ending
+        // at the end of the staff still can, so there the boundary itself is enough.
+        const secondEndingPlays =
+            endings &&
+            (hasNextRecord ? endingsEnd > endings.secondStart : endingsEnd >= endings.secondStart);
+        if (secondEndingPlays && !rangeHasChanges) {
             const secondEnd = endingsEnd;
             const common = segments.slice(start, endings.firstStart);
             const firstEnding = segments.slice(endings.firstStart, end + 1);

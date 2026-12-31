@@ -1256,6 +1256,38 @@ describe("ASTUtils", () => {
             ]);
         });
 
+        it("awaits an action used as a value, with no arguments", () => {
+            const arg = ASTUtils._getArgsAST([["namedcalc_double", null]])[0];
+            const code = astring.generate({
+                type: "Program",
+                body: [{ type: "ExpressionStatement", expression: arg }]
+            });
+            expect(code).toContain("await double(mouse)");
+        });
+
+        it("passes the action's arguments through a calculate block", () => {
+            const arg = ASTUtils._getArgsAST([["namedcalcArg_double", [3]]])[0];
+            const code = astring.generate({
+                type: "Program",
+                body: [{ type: "ExpressionStatement", expression: arg }]
+            });
+            expect(code).toContain("await double(mouse, [null, 3])");
+        });
+
+        it("awaits an action that can stop, since a value cannot carry the check", () => {
+            ASTUtils._stoppingActions.add("stops");
+            try {
+                const arg = ASTUtils._getArgsAST([["namedcalc_stops", null]])[0];
+                const code = astring.generate({
+                    type: "Program",
+                    body: [{ type: "ExpressionStatement", expression: arg }]
+                });
+                expect(code).toContain("await stops(mouse)");
+            } finally {
+                ASTUtils._stoppingActions.delete("stops");
+            }
+        });
+
         it("serializes a do block named by text as an awaited action call", () => {
             // The tree JSGenerate builds for a do block whose name is a text block.
             const flows = [["nameddo_chorus", null, null]];

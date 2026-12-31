@@ -939,6 +939,23 @@ class ASTUtils {
     }
 
     /**
+     * Returns the Abstract Syntax Tree for an action called where a value is expected.
+     * The call is awaited like any action call, but it cannot carry the Stop check the
+     * statement form adds, because that check is a statement.
+     *
+     * @static
+     * @param {String} methodName - action name
+     * @param {[*]} args - tree of arguments
+     * @returns {Object} Abstract Syntax Tree of the awaited call
+     */
+    static _getActionValueAST(methodName, args) {
+        const call = ASTUtils._getActionCallAST(methodName, args);
+        return call.type === "ExpressionStatement"
+            ? call.expression
+            : ASTUtils._getMethodCallAST(methodName, args, { action: true }).expression;
+    }
+
+    /**
      * Returns the Abstract Syntax Tree for a method call in arguments.
      *
      * @static
@@ -1096,6 +1113,22 @@ class ASTUtils {
                         ])
                     );
                 }
+            } else if (
+                Array.isArray(arg) &&
+                typeof arg[0] === "string" &&
+                arg[0].startsWith("namedcalc_")
+            ) {
+                // An action used as a value, such as one with a Return block. The name
+                // rides in the tag, as a nameddo statement carries it.
+                ASTs.push(ASTUtils._getActionValueAST(arg[0].slice("namedcalc_".length), null));
+            } else if (
+                Array.isArray(arg) &&
+                typeof arg[0] === "string" &&
+                arg[0].startsWith("namedcalcArg_")
+            ) {
+                ASTs.push(
+                    ASTUtils._getActionValueAST(arg[0].slice("namedcalcArg_".length), arg[1])
+                );
             } else if (typeof arg === "object") {
                 if (JSInterface.isGetter(arg[0])) {
                     ASTs.push(ASTUtils._getGetAST(JSInterface.getGetterName(arg[0])));

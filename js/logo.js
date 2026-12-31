@@ -1320,6 +1320,10 @@ class Logo {
                 )
             ) {
                 nextBlock = this.blockList[blk].connections[0];
+                // The block above runs next in reverse, so this clamp ends when that
+                // block starts rather than when it ends.
+                if (!tur._backwardArrivalSignals) tur._backwardArrivalSignals = new Set();
+                tur._backwardArrivalSignals.add(listenerName);
             } else {
                 nextBlock = this.deps.utils.last(this.blockList[blk].connections);
             }
@@ -3228,10 +3232,15 @@ class Logo {
                     const signal = signals[s];
                     if (
                         typeof signal === "string" &&
-                        signal.startsWith("_backward_") &&
+                        (signal.startsWith("_backward_") ||
+                            (tur._backwardArrivalSignals &&
+                                tur._backwardArrivalSignals.has(signal))) &&
                         !signal.startsWith("_backward_action_")
                     ) {
                         signals.splice(s, 1);
+                        if (tur._backwardArrivalSignals) {
+                            tur._backwardArrivalSignals.delete(signal);
+                        }
                         logo.stage.dispatchEvent(signal);
                     }
                 }

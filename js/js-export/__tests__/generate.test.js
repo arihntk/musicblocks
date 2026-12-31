@@ -464,6 +464,67 @@ describe("JSGenerate Class", () => {
         ]);
     });
 
+    test("should tag an action used as a value so the call keeps its name", () => {
+        globalActivity.blocks.stackList = [1];
+        globalActivity.blocks.blockList = {
+            1: {
+                name: "start",
+                trash: false,
+                connections: [null, 2, null],
+                protoblock: { style: "hat" }
+            },
+            2: {
+                name: "print",
+                connections: [1, 3, null],
+                protoblock: { style: "command", args: 1 }
+            },
+            3: {
+                name: "namedcalc",
+                privateData: "double",
+                value: null,
+                connections: [2],
+                protoblock: { style: "value" }
+            }
+        };
+
+        JSGenerate.generateStacksTree();
+
+        expect(JSGenerate.startTrees[0][0][1]).toEqual([["namedcalc_double", null]]);
+    });
+
+    test("should keep the action name on a calculate block that takes an argument", () => {
+        globalActivity.blocks.stackList = [1];
+        globalActivity.blocks.blockList = {
+            1: {
+                name: "start",
+                trash: false,
+                connections: [null, 2, null],
+                protoblock: { style: "hat" }
+            },
+            2: {
+                name: "print",
+                connections: [1, 3, null],
+                protoblock: { style: "command", args: 1 }
+            },
+            3: {
+                name: "namedcalcArg",
+                privateData: "double",
+                connections: [2, 4],
+                protoblock: { style: "arg", args: 1 }
+            },
+            4: {
+                name: "number",
+                value: 3,
+                connections: [3],
+                protoblock: { style: "value" }
+            }
+        };
+
+        JSGenerate.generateStacksTree();
+
+        expect(JSGenerate.startTrees[0][0][1]).toEqual([["namedcalcArg_double", [3]]]);
+    });
+
     test("should print a nested box block arg as a nested arg list", () => {
         // A real box block arrives as ["box", [args]], unlike the tagged
         // named-box scalar ["box", name]; the printer must not flatten it.

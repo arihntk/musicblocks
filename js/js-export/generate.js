@@ -172,12 +172,23 @@ class JSGenerate {
                         } else {
                             if (arg.name === "namedbox") {
                                 args.push(["box", String(arg.privateData)]);
+                            } else if (arg.name === "namedcalc") {
+                                // An action used as a value keeps its name in privateData,
+                                // the way a nameddo statement does, so the tag carries it.
+                                args.push(["namedcalc_" + arg.privateData, null]);
                             } else {
                                 args.push(arg.value);
                             }
                         }
                     } else if (arg.protoblock.style === "arg") {
-                        args.push([arg.name, ParseArg(arg)]);
+                        // namedcalcArg names the action it calls in privateData, and a
+                        // bare ["namedcalcArg", args] would lose it.
+                        args.push([
+                            arg.name === "namedcalcArg"
+                                ? "namedcalcArg_" + arg.privateData
+                                : arg.name,
+                            ParseArg(arg)
+                        ]);
                     }
                 }
 
